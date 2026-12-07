@@ -80,10 +80,17 @@ async function salir() {
   await S.meta.del('codigo'); location.reload();
 }
 
+async function pintarOficina() {
+  const u = await S.meta.get('oficina'), b = $('btnOficina');
+  if (!b) return;
+  b.style.display = u ? '' : 'none';
+  b.onclick = () => window.open(u, '_blank');
+}
 async function cargarDatosLocales() {
   const db = await S.meta.get('db');
   DB.yo = (await S.meta.get('yo')) || '';
   if (db) armarDB(db);
+  pintarOficina();
 }
 function armarDB(data) {
   DB.tecnicos = data.tecnicos || []; DB.clientes = {};
@@ -101,8 +108,10 @@ async function refrescarDatos() {
   if (!enLinea() || !(await S.meta.get('codigo'))) return;
   try {
     const r = await S.llamar('getDB');
+    if (r.base && (await S.meta.get('base')) !== r.base) { await S.meta.set('reservas', []); await S.meta.set('base', r.base); }   // cambió la planilla: los números reservados ya no sirven
     await S.meta.set('db', {tecnicos: r.tecnicos, clientes: r.clientes, equipos: r.equipos});
     if (r.yo) { DB.yo = r.yo; await S.meta.set('yo', r.yo); }
+    await S.meta.set('oficina', r.oficina || ''); pintarOficina();
     armarDB(r);
     await reponerReservas();
   } catch (e) {
@@ -515,7 +524,7 @@ async function sincronizar() {
   if (!enLinea()) { pintarPendientes(); return; }
   try { await S.sincronizar(); } catch (e) {}
   await pintarPendientes();
-  if ($('sActas').classList.contains('act')) pintarCola();
+  if ($('sActas').classList.contains('act')) { pintarCola(); cargarActas(); }
   try { await reponerReservas(); } catch (e) {}
 }
 async function pintarPendientes() {
@@ -531,21 +540,24 @@ async function irActas() {
 }
 async function pintarCola() {
   const cola = (await S.lista('cola')).sort((a, b) => b.creado - a.creado);
-  const env = (await S.lista('enviadas')).sort((a, b) => b.enviado - a.enviado).slice(0, 5);
+  $('tituloCola').style.display = cola.length ? '' : 'none';
   $('avisoCola').innerHTML = cola.length ? '<div class="aviso">' + cola.length + ' pendiente(s) de envío. Se envían solas cuando hay señal. <b>No desinstales la app ni borres sus datos</b> mientras haya pendientes.' +
-    (enLinea() ? ' <a href="#" onclick="sincronizar();return false">Enviar ahora</a>' : '') + '</div>' : '';
+    (enLinea() ? ' <a href="#" onclick="enviarAhora();return false">Enviar ahora</a>' : '') + '</div>' : '';
   const l = $('listaCola'); l.innerHTML = '';
-  if (!cola.length && !env.length) l.innerHTML = '<div class="vacio">Nada pendiente.</div>';
   cola.forEach(it => {
     const d = it.datos, t = it.tipo === 'nueva' ? 'Acta ' + (d.numero || '(n° al enviar)') : it.tipo === 'actualizar' ? 'Corrección Acta ' + d.acta : 'Enviar a revisión ' + d.acta;
-    l.insertAdjacentHTML('beforeend', '<div class="item"><div style="flex:1"><div class="t">' + esc(t) + '</div><div class="s">' + esc((d.cliente || '') + (d.planta ? ' — ' + d.planta : '')) + ' · ' + esc(d.referencia || '') + '</div>' +
-      (it.error ? '<div class="s" style="color:#b71c1c">Último intento: ' + esc(it.error) + '</div>' : '') + '</div><span class="badge ' + (it.error && it.intentos > 2 ? 'b-err' : 'b-pend') + '">Por enviar</span></div>');
-  });
-  env.forEach(e => {
-    l.insertAdjacentHTML('beforeend', '<div class="item"><div style="flex:1"><div class="t">' + esc((e.tipo === 'nueva' ? 'Acta ' : e.tipo === 'actualizar' ? 'Corrección ' : 'Revisión ') + (e.acta || '')) + '</div><div class="s">' + esc((e.cliente || '') + ' · ' + (e.referencia || '')) + '</div>' +
-      (e.nota ? '<div class="s" style="color:#b71c1c">' + esc(e.nota) + '</div>' : '') + '</div><span class="badge b-ok">Enviada</span></div>');
+    const el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = '<div style="flex:1"><div class="t">' + esc(t) + '</div><div class="s">' + esc((d.cliente || '') + (d.planta ? ' — ' + d.planta : '')) + ' · ' + esc(d.referencia || '') + '</div>' +
+      (it.error ? '<div class="s" style="color:#b71c1c">Último intento: ' + esc(it.error) + '</div>' : '') + '</div><span class="badge ' + (it.error && it.intentos > 2 ? 'b-err' : 'b-pend') + '">Por enviar</span>';
+    el.addEventListener('click', () => modal('⏳', t, '', 'Está guardada en este teléfono y se enviará a la planilla cuando haya señal. Una vez enviada aparece abajo, en "Actas en la planilla", y ahí se puede abrir y corregir.' + (it.error ? '<br><br>Último intento: ' + esc(it.error) : ''),
+      [['btn-or', enLinea() ? 'Enviar ahora' : 'Sin señal: se enviará después', () => { cerrarModal(); if (enLinea()) enviarAhora(); }], ['btn-out', 'Cerrar', cerrarModal]]));
+    l.appendChild(el);
   });
   pintarPendientes();
+}
+async function enviarAhora() {
+  $('avisoCola').innerHTML = '<div class="aviso">Enviando...</div>';
+  await sincronizar(); await pintarCola(); cargarActas();
 }
 async function cargarActas() {
   const l = $('listaActas');

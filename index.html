@@ -221,7 +221,7 @@ canvas.sig.ok { border-color: var(--gn); }
 <!-- MIS ACTAS -->
 <div class="scr" id="sActas">
   <div id="avisoCola"></div>
-  <div class="stitle" style="font-size:16px;margin-bottom:8px">Por enviar (en este teléfono)</div>
+  <div class="stitle" id="tituloCola" style="font-size:16px;margin-bottom:8px">Por enviar (guardadas en este teléfono)</div>
   <div id="listaCola"></div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px">
     <div class="stitle" style="font-size:16px;margin:0">Actas en la planilla</div>
@@ -229,6 +229,7 @@ canvas.sig.ok { border-color: var(--gn); }
   </div>
   <div class="f"><input type="search" id="buscar" placeholder="Buscar por N°, cliente o referencia..."></div>
   <div id="listaActas"></div>
+  <button class="btn btn-dk" id="btnOficina" style="display:none;margin-top:16px">🗂 SERTEC Oficina (revisar y cambiar estados)</button>
   <div class="ver" id="ver"></div>
   <div style="text-align:center;padding-bottom:20px"><button class="btn btn-out btn-sm" onclick="salir()" style="font-size:12px">Cerrar sesión en este teléfono</button></div>
 </div>
