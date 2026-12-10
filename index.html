@@ -99,6 +99,15 @@ canvas.sig.ok { border-color: var(--gn); }
 .msub { font-size: 14px; color: #777; margin-bottom: 16px; line-height: 1.5; }
 .mbtns { display: flex; flex-direction: column; gap: 10px; }
 .ver { text-align: center; font-size: 11px; color: #aaa; padding: 10px; }
+.spin { display: inline-block; width: 18px; height: 18px; border: 3px solid rgba(222,124,0,.25); border-top-color: var(--or); border-radius: 50%; animation: giro .8s linear infinite; vertical-align: middle; margin-right: 8px; flex: none; }
+.spin.grande { width: 40px; height: 40px; border-width: 4px; margin: 0 0 12px; }
+.spin.blanco { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+@keyframes giro { to { transform: rotate(360deg); } }
+.cargando { display: flex; flex-direction: column; align-items: center; color: #888; padding: 28px 10px; font-size: 14px; }
+.carga { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.8); z-index: 600; align-items: center; justify-content: center; flex-direction: column; font-weight: 700; color: #555; font-size: 15px; }
+.carga.open { display: flex; }
+.foto img.cargandoImg { animation: pulso 1.2s ease-in-out infinite; }
+@keyframes pulso { 50% { opacity: .35; } }
 </style>
 </head>
 <body>
@@ -246,6 +255,8 @@ canvas.sig.ok { border-color: var(--gn); }
 </div>
 
 <div class="ss-pop" id="ssPop"><div class="ss-box"><div class="ss-head"><input id="ssBuscar" placeholder="Buscar..."><button id="ssCerrar">Cerrar</button></div><div class="ss-list" id="ssList"></div></div></div>
+
+<div class="carga" id="carga"><span class="spin grande"></span><div id="cargaTxt">Cargando...</div></div>
 
 <div class="modal" id="modal"><div class="mbox"><div class="mico" id="mIco"></div><div class="mtit" id="mTit"></div><div class="macta" id="mActa"></div><div class="msub" id="mSub"></div><div class="mbtns" id="mBtns"></div></div></div>
 

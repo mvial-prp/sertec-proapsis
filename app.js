@@ -55,12 +55,19 @@ async function iniciar() {
   setInterval(() => { if (enLinea()) sincronizar(); }, 60000);
 }
 
+// ── Indicadores de carga ──
+const SPIN = '<span class="spin"></span>';
+function cargandoHTML(t) { return '<div class="cargando"><span class="spin grande"></span>' + t + '</div>'; }
+function cargaOn(t) { $('cargaTxt').textContent = t || 'Cargando...'; $('carga').classList.add('open'); }
+function cargaOff() { $('carga').classList.remove('open'); }
+
 $('btnLogin').addEventListener('click', async () => {
   const c = $('codigo').value.trim().toUpperCase();
   const msg = $('loginMsg');
   if (!c) return;
   if (!enLinea()) { msg.innerHTML = '<div class="aviso err">Para ingresar la primera vez necesitas señal.</div>'; return; }
-  msg.innerHTML = '<div class="aviso">Verificando...</div>';
+  msg.innerHTML = '<div class="aviso" style="display:flex;align-items:center">' + SPIN + 'Verificando código...</div>';
+  $('btnLogin').disabled = true;
   try {
     await S.meta.set('codigo', c);
     const r = await S.llamar('login');
@@ -70,6 +77,7 @@ $('btnLogin').addEventListener('click', async () => {
   } catch (e) {
     await S.meta.del('codigo');
     msg.innerHTML = '<div class="aviso err">' + (/CODIGO/.test(e.message) ? 'Código no válido o desactivado.' : 'No se pudo conectar: ' + esc(e.message)) + '</div>';
+    $('btnLogin').disabled = false;
   }
 });
 
@@ -280,7 +288,9 @@ function renderFotos() {
 }
 async function cargarMiniatura(id, img) {
   if (!enLinea()) return;
+  img.classList.add('cargandoImg');
   try { const r = await S.llamar('archivo', {id, miniatura: true}); img.src = 'data:' + r.tipo + ';base64,' + r.data; } catch (e) {}
+  finally { img.classList.remove('cargandoImg'); }
 }
 
 // ── Firmas ──
@@ -374,7 +384,8 @@ $('btnFinal').addEventListener('click', async () => {
   if (!form.firmante.trim()) return alerta('Indica el nombre de quien recibe');
   if (!$('sigCli').dataset.firmado) return alerta('Falta la firma del cliente');
   if (form.nps === null && !form.npsNo) return alerta('Falta la respuesta del cliente a la pregunta de recomendación (o marca que prefirió no responder)');
-  const btn = $('btnFinal'); btn.disabled = true;
+  const btn = $('btnFinal'), txtBtn = btn.textContent; btn.disabled = true;
+  btn.innerHTML = '<span class="spin blanco"></span>Generando acta...';
   try {
     const numero = await tomarNumero();
     const firmadoEn = Date.now();
@@ -393,7 +404,7 @@ $('btnFinal').addEventListener('click', async () => {
       'Quedó guardada en el teléfono y se enviará sola cuando haya señal.' + (numero ? '' : '<br>El número se asignará al enviarla.'),
       [['btn-or', '📤 Compartir PDF con el cliente', () => compartir(blob, nombre)], ['btn-out', '📄 Ver PDF', () => verBlob(blob)], ['btn-out', 'Nueva acta', () => { cerrarModal(); goTo(1); }]]);
   } catch (e) { alert('No se pudo generar el acta: ' + e.message); }
-  finally { btn.disabled = false; }
+  finally { btn.disabled = false; btn.textContent = txtBtn; }
 });
 
 async function guardarCorreccion() {
@@ -556,13 +567,13 @@ async function pintarCola() {
   pintarPendientes();
 }
 async function enviarAhora() {
-  $('avisoCola').innerHTML = '<div class="aviso">Enviando...</div>';
+  $('avisoCola').innerHTML = '<div class="aviso" style="display:flex;align-items:center">' + SPIN + 'Enviando...</div>';
   await sincronizar(); await pintarCola(); cargarActas();
 }
 async function cargarActas() {
   const l = $('listaActas');
   if (!enLinea()) { l.innerHTML = '<div class="vacio">Sin señal: la lista de actas se ve con conexión.</div>'; return; }
-  l.innerHTML = '<div class="vacio">Cargando...</div>';
+  l.innerHTML = cargandoHTML('Cargando actas...');
   try { const r = await S.llamar('misActas'); reportes = r.reportes || []; pintarActas(); }
   catch (e) { l.innerHTML = '<div class="vacio">No se pudo cargar: ' + esc(e.message) + '</div>'; }
 }
@@ -583,7 +594,7 @@ $('buscar').addEventListener('input', pintarActas);
 let actaVista = null;
 async function abrirActa(acta) {
   mostrar('sDetalle'); $('dTit').textContent = 'Acta ' + acta; $('dSub').textContent = ''; $('dBadge').textContent = '';
-  $('dAcciones').innerHTML = ''; $('dCuerpo').innerHTML = '<div class="vacio">Cargando...</div>';
+  $('dAcciones').innerHTML = ''; $('dCuerpo').innerHTML = cargandoHTML('Cargando acta...');
   try {
     const r = await S.llamar('getActa', {acta}); const a = actaVista = r.data;
     $('dSub').textContent = a.cliente + (a.planta ? ' — ' + a.planta : '') + ' · ' + a.fecha + (a.rev ? ' · Rev ' + a.rev : '');
@@ -609,12 +620,14 @@ async function abrirActa(acta) {
   } catch (e) { $('dCuerpo').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; }
 }
 async function abrirPDF(id, nombre) {
+  cargaOn('Descargando PDF...');
   try {
     const r = await S.llamar('archivo', {id});
     const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const blob = new Blob([u8], {type: 'application/pdf'});
     modal('📄', nombre, '', '', [['btn-or', 'Compartir', () => compartir(blob, nombre)], ['btn-out', 'Abrir', () => verBlob(blob, nombre)], ['btn-out', 'Cerrar', cerrarModal]]);
   } catch (e) { alert('No se pudo abrir el PDF: ' + e.message); }
+  finally { cargaOff(); }
 }
 async function corregir(a) {
   if (form && (form.referencia || form.cliente) && form.modo === 'nueva' && !confirm('Tienes un acta nueva a medio llenar y se va a descartar para abrir esta corrección. ¿Continuar?')) return;
@@ -629,7 +642,9 @@ async function corregir(a) {
 async function enviarRevision(acta) {
   if (!confirm('Al enviarla a revisión ya no podrás modificarla. ¿Continuar?')) return;
   await S.guardar('cola', {appId: uid(), tipo: 'enviar', datos: {acta, referencia: actaVista && actaVista.referencia, cliente: actaVista && actaVista.cliente}, creado: Date.now(), intentos: 0});
-  registrarSync(); await sincronizar(); irActas();
+  cargaOn('Enviando a revisión...');
+  try { registrarSync(); await sincronizar(); } finally { cargaOff(); }
+  irActas();
 }
 
 // ══════════════ MODAL ══════════════
