@@ -395,7 +395,7 @@ $('btnFinal').addEventListener('click', async () => {
       cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
       equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante,
       sigTec, sigCli, firmadoEn, pdf: pdf.dataUrl, nps: form.npsNo ? '' : form.nps, npsComentario: form.npsComentario};
-    await S.guardar('cola', {appId: form.appId, tipo: 'nueva', datos, creado: Date.now(), intentos: 0});
+    await S.guardar('cola', {appId: form.appId, tipo: 'nueva', datos: limpiarObj(datos), creado: Date.now(), intentos: 0});
     const nombre = 'Acta ' + (numero || 'pendiente') + ' Rev 01.pdf';
     const blob = pdf.blob;
     form = formVacio(); await S.meta.set('borrador', form); armarFormulario(); cur = 1;
@@ -411,7 +411,7 @@ async function guardarCorreccion() {
   const datos = {acta: form.acta, tecnico: form.tecnico, acompanante: form.acompanante.join(', '), fecha: form.fecha, tipo: form.tipo,
     cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
     equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante};
-  await S.guardar('cola', {appId: uid(), tipo: 'actualizar', datos, creado: Date.now(), intentos: 0});
+  await S.guardar('cola', {appId: uid(), tipo: 'actualizar', datos: limpiarObj(datos), creado: Date.now(), intentos: 0});
   const acta = form.acta;
   form = formVacio(); await S.meta.set('borrador', form); armarFormulario(); cur = 1;
   registrarSync(); sincronizar();
@@ -441,7 +441,27 @@ async function cargarLogo() {
 }
 function dimImagen(src) { return new Promise(r => { const i = new Image(); i.onload = () => r([i.width, i.height]); i.onerror = () => r([4, 3]); i.src = src; }); }
 
+// Limpia texto escrito en el celular: caracteres invisibles (espacios de ancho cero que meten algunos teclados)
+// y símbolos que la fuente del PDF no puede dibujar (emojis, viñetas raras).
+const WINANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+function limpiarTexto(t) {
+  if (typeof t !== 'string' || t.startsWith('data:')) return t;
+  return t.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ')
+    .replace(/[\u25AA\u25AB\u25CF\u25E6\u2023\u2043\u2219\u25A0\u25A1\u27A2\u2794\u2192\u2713\u2714\u2705]/g, '•')
+    .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
+    .replace(/[^\n\t\x20-\xFF]/g, c => WINANSI_EXTRA.includes(c) ? c : '')
+    .replace(/^[ \t]+/gm, '');
+}
+function limpiarObj(o) {
+  if (typeof o === 'string') return limpiarTexto(o);
+  if (Array.isArray(o)) return o.map(limpiarObj);
+  if (o && typeof o === 'object') { const r = {}; for (const k in o) r[k] = limpiarObj(o[k]); return r; }
+  return o;
+}
+function horaCorta(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
 async function generarPDF(a) {
+  a = limpiarObj(a);
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF({unit: 'mm', format: 'a4'});
   const W = 210, H = 297, M = 14, CW = W - 2 * M;
@@ -515,7 +535,7 @@ async function generarPDF(a) {
   y += 43;
   const fd = new Date(a.firmadoEn);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GR);
-  doc.text('Firmado en terreno el ' + fd.toLocaleDateString('es-CL') + ' a las ' + fd.toLocaleTimeString('es-CL', {hour: '2-digit', minute: '2-digit'}) + '.', M, y);
+  doc.text('Firmado en terreno el ' + fd.toLocaleDateString('es-CL') + ' a las ' + horaCorta(fd) + ' h.', M, y);
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p); doc.setDrawColor(221, 221, 221); doc.setLineWidth(0.2); doc.line(M, H - 11, W - M, H - 11);
