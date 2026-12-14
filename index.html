@@ -108,6 +108,10 @@ canvas.sig.ok { border-color: var(--gn); }
 .carga.open { display: flex; }
 .foto img.cargandoImg { animation: pulso 1.2s ease-in-out infinite; }
 @keyframes pulso { 50% { opacity: .35; } }
+.seg { display: flex; background: #e9ecee; border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+.seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 8px; font-weight: 700; font-size: 13px; color: #666; }
+.seg button.on { background: #fff; color: var(--dk); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tab { font-size: 13px; }
 </style>
 </head>
 <body>
@@ -119,7 +123,8 @@ canvas.sig.ok { border-color: var(--gn); }
 </div>
 <div class="tabs" id="tabs" style="display:none">
   <button class="tab on" id="tabNueva" onclick="irNueva()">➕ Nueva acta</button>
-  <button class="tab" id="tabActas" onclick="irActas()">📋 Mis actas<span class="n" id="nPend" style="display:none"></span></button>
+  <button class="tab" id="tabDia" onclick="irDia()">📅 Agregar día</button>
+  <button class="tab" id="tabActas" onclick="irActas()">📋 Actas<span class="n" id="nPend" style="display:none"></span></button>
 </div>
 
 <!-- LOGIN -->
@@ -137,6 +142,7 @@ canvas.sig.ok { border-color: var(--gn); }
 <div class="scr" id="s1">
   <div class="prog"><div style="width:20%"></div></div>
   <div id="avisoEdicion"></div>
+  <div id="avisoDia"></div>
   <div class="stitle">Datos generales</div>
   <div class="ssub">Información básica de la visita</div>
   <div class="card">
@@ -147,6 +153,7 @@ canvas.sig.ok { border-color: var(--gn); }
       <div class="f"><label>Fecha</label><input type="date" id="fecha"></div>
       <div class="f"><label>Tipo</label><select id="tipo"><option>SERTEC</option><option>DESTEC</option><option>Mantención</option><option>Puesta en marcha</option></select></div>
     </div>
+    <div class="f"><label>Idioma del acta (PDF y pregunta al cliente)</label><select id="idioma"><option value="es">Español</option><option value="en">English</option></select></div>
   </div>
   <div class="card">
     <div class="ctitle">🏭 Cliente</div>
@@ -199,24 +206,24 @@ canvas.sig.ok { border-color: var(--gn); }
   <div class="prog"><div style="width:80%"></div></div>
   <div class="stitle" id="s4tit">Revisar y firmar</div>
   <div class="ssub" id="s4sub">Revisa el acta con el cliente antes de firmar</div>
-  <div class="card"><div class="ctitle">📄 Resumen</div><div id="resumen"></div></div>
+  <div class="card"><div class="ctitle" id="t-resumen">📄 Resumen</div><div id="resumen"></div></div>
   <div id="bloqueFirmas">
     <div class="card">
       <div class="ctitle">✍️ Firma técnico</div>
       <div class="sig-wrap"><canvas class="sig" id="sigTec" width="800" height="380"></canvas><button class="sig-clr" data-c="sigTec">Limpiar</button></div>
     </div>
     <div class="card">
-      <div class="ctitle">✍️ Recibido por (cliente)</div>
-      <div class="f"><label>Nombre de quien recibe</label><input id="firmante" placeholder="Nombre completo"></div>
+      <div class="ctitle" id="t-recibe">✍️ Recibido por (cliente)</div>
+      <div class="f"><label id="t-recibeNom">Nombre de quien recibe</label><input id="firmante" placeholder="Nombre completo"></div>
       <div class="sig-wrap"><canvas class="sig" id="sigCli" width="800" height="380"></canvas><button class="sig-clr" data-c="sigCli">Limpiar</button></div>
     </div>
     <div class="card">
-      <div class="ctitle">⭐ Pregunta al cliente</div>
-      <div style="font-size:15px;line-height:1.4">¿Qué tan probable es que recomiende Proapsis a un colega o conocido?</div>
+      <div class="ctitle" id="t-npsTit">⭐ Pregunta al cliente</div>
+      <div style="font-size:15px;line-height:1.4" id="t-npsQ">¿Qué tan probable es que recomiende Proapsis a un colega o conocido?</div>
       <div class="nps" id="nps"></div>
-      <div class="nps-leyenda"><span>0 · Nada probable</span><span>10 · Muy probable</span></div>
-      <div class="f" style="margin-top:10px"><label>Comentario (opcional)</label><input id="npsCom" placeholder="¿Algo que destacar o mejorar?"></div>
-      <label style="font-size:13px;color:#777;display:flex;gap:8px;align-items:center"><input type="checkbox" id="npsNo"> El cliente prefirió no responder</label>
+      <div class="nps-leyenda"><span id="t-npsLo">0 · Nada probable</span><span id="t-npsHi">10 · Muy probable</span></div>
+      <div class="f" style="margin-top:10px"><label id="t-npsCom">Comentario (opcional)</label><input id="npsCom" placeholder="¿Algo que destacar o mejorar?"></div>
+      <label style="font-size:13px;color:#777;display:flex;gap:8px;align-items:center"><input type="checkbox" id="npsNo"> <span id="t-npsNo">El cliente prefirió no responder</span></label>
     </div>
   </div>
   <div class="card" id="bloqueEdicion" style="display:none">
@@ -232,15 +239,26 @@ canvas.sig.ok { border-color: var(--gn); }
   <div id="avisoCola"></div>
   <div class="stitle" id="tituloCola" style="font-size:16px;margin-bottom:8px">Por enviar (guardadas en este teléfono)</div>
   <div id="listaCola"></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px">
-    <div class="stitle" style="font-size:16px;margin:0">Actas en la planilla</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 8px">
+    <div class="stitle" style="font-size:16px;margin:0;flex:1">Actas en la planilla</div>
+    <button class="btn btn-out btn-sm" id="btnPlanilla" style="display:none">📊 Planilla</button>
     <button class="btn btn-out btn-sm" onclick="cargarActas()">↻</button>
   </div>
-  <div class="f"><input type="search" id="buscar" placeholder="Buscar por N°, cliente o referencia..."></div>
+  <div class="seg"><button id="fTodas" class="on" onclick="filtrarActas('todas')">Todas</button><button id="fMias" onclick="filtrarActas('mias')">Solo mías</button></div>
+  <div class="f"><input type="search" id="buscar" placeholder="Buscar por N°, cliente, técnico o referencia..."></div>
   <div id="listaActas"></div>
+  <div id="masActas"></div>
   <button class="btn btn-dk" id="btnOficina" style="display:none;margin-top:16px">🗂 SERTEC Oficina (revisar y cambiar estados)</button>
   <div class="ver" id="ver"></div>
   <div style="text-align:center;padding-bottom:20px"><button class="btn btn-out btn-sm" onclick="salir()" style="font-size:12px">Cerrar sesión en este teléfono</button></div>
+</div>
+
+<!-- AGREGAR DÍA A UN SERVICIO -->
+<div class="scr" id="sDia">
+  <div class="stitle">Agregar día a un servicio</div>
+  <div class="ssub">Elige el acta del día anterior. Se copian cliente, planta, solicitante, técnicos, equipos y referencia; todo se puede cambiar.</div>
+  <div class="f"><input type="search" id="buscarDia" placeholder="Buscar por N°, cliente o referencia..."></div>
+  <div id="listaDia"></div>
 </div>
 
 <!-- DETALLE ACTA -->

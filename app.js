@@ -17,7 +17,32 @@ function formVacio() {
   return {appId: uid(), modo: 'nueva', acta: '', rev: '', tecnico: DB.yo || '', acompanante: [], fecha: hoyISO(), tipo: 'SERTEC',
     cliente: '', planta: '', contacto: '', referencia: '', colacion: 0, transporte: 1,
     equipos: [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}], fotos: [], recomendaciones: '',
-    firmante: '', nps: null, npsComentario: '', npsNo: false};
+    firmante: '', nps: null, npsComentario: '', npsNo: false, idioma: 'es', actaAnterior: ''};
+}
+
+// ══════════════ IDIOMA (acta y pregunta al cliente) ══════════════
+const TX = {
+  es: {acta: 'Acta de servicio técnico', no: 'N°', datos: 'Datos generales', cliente: 'Cliente', solic: 'Solicitado por', ref: 'Referencia', fecha: 'Fecha',
+    tecs: 'Técnico(s)', horas: 'Horas trabajadas', colac: m => ' (descontados ' + m + ' min de colación)', cont: 'Continuación de', trabajo: 'Trabajo realizado',
+    equipo: 'Equipo', serie: 'ID/serie ', a: ' a ', recom: 'Recomendaciones', fotos: 'Registro fotográfico', foto: 'Foto', conf: 'Conformidad',
+    tec: 'Técnico Proapsis', cli: 'Recibido por (cliente)', firmado: (f, h) => 'Firmado en terreno el ' + f + ' a las ' + h + ' h.', nActa: 'Acta',
+    pag: (p, n) => 'Página ' + p + ' de ' + n, pendiente: 'pendiente', resumen: '📄 Resumen', recibe: '✍️ Recibido por (cliente)', recibeNom: 'Nombre de quien recibe',
+    recibePh: 'Nombre completo', npsTit: '⭐ Pregunta al cliente', npsQ: '¿Qué tan probable es que recomiende Proapsis a un colega o conocido?',
+    npsLo: '0 · Nada probable', npsHi: '10 · Muy probable', npsCom: 'Comentario (opcional)', npsComPh: '¿Algo que destacar o mejorar?', npsNo: 'El cliente prefirió no responder'},
+  en: {acta: 'Technical Service Report', no: 'No.', datos: 'General information', cliente: 'Customer', solic: 'Requested by', ref: 'Reference', fecha: 'Date',
+    tecs: 'Technician(s)', horas: 'Hours worked', colac: m => ' (' + m + ' min lunch break deducted)', cont: 'Continuation of', trabajo: 'Work performed',
+    equipo: 'Equipment', serie: 'ID/serial ', a: ' to ', recom: 'Recommendations', fotos: 'Photos', foto: 'Photo', conf: 'Acceptance',
+    tec: 'Proapsis technician', cli: 'Received by (customer)', firmado: (f, h) => 'Signed on site on ' + f + ' at ' + h + '.', nActa: 'Report',
+    pag: (p, n) => 'Page ' + p + ' of ' + n, pendiente: 'pending', resumen: '📄 Summary', recibe: '✍️ Received by (customer)', recibeNom: 'Name of person receiving',
+    recibePh: 'Full name', npsTit: '⭐ Customer question', npsQ: 'How likely are you to recommend Proapsis to a friend or colleague?',
+    npsLo: '0 · Not at all likely', npsHi: '10 · Extremely likely', npsCom: 'Comment (optional)', npsComPh: 'Anything to highlight or improve?', npsNo: 'Customer preferred not to answer'}
+};
+const TXde = a => TX[(a && a.idioma) === 'en' ? 'en' : 'es'];
+function aplicarIdioma() {
+  const T = TXde(form);
+  ['resumen', 'recibe', 'recibeNom', 'npsTit', 'npsQ', 'npsLo', 'npsHi', 'npsCom', 'npsNo'].forEach(k => { const el = $('t-' + k); if (el) el.textContent = T[k]; });
+  $('firmante').placeholder = T.recibePh; $('npsCom').placeholder = T.npsComPh;
+  document.querySelectorAll('.sig-clr').forEach(b => { b.textContent = form.idioma === 'en' ? 'Clear' : 'Limpiar'; });
 }
 
 // ══════════════ RED ══════════════
@@ -206,7 +231,9 @@ function armarFormulario() {
     onSelect: v => { if (v !== form.planta) { form.contacto = ''; sel.contacto.pintar(''); } form.planta = v; guardarBorrador(); renderEquipos(); }});
   sel.contacto = selector('m-contacto', {placeholder: 'Seleccionar contacto...', label: 'contacto', items: () => plantaData().contactos, valor: form.contacto,
     onSelect: v => { form.contacto = v; guardarBorrador(); }});
-  $('fecha').value = form.fecha; $('tipo').value = form.tipo; $('ref').value = form.referencia;
+  $('fecha').value = form.fecha; $('tipo').value = form.tipo; $('ref').value = form.referencia; $('idioma').value = form.idioma || 'es';
+  aplicarIdioma();
+  $('avisoDia').innerHTML = form.actaAnterior && form.modo !== 'editar' ? '<div class="aviso">📅 Continuación del <b>Acta ' + esc(form.actaAnterior) + '</b>. Revisa los datos copiados y completa lo de hoy. <a href="#" onclick="quitarVinculo();return false">Quitar vínculo</a></div>' : '';
   $('colacion').value = form.colacion; $('transporte').value = form.transporte; $('recom').value = form.recomendaciones;
   $('firmante').value = form.firmante; $('firmanteEd').value = form.firmante; $('npsCom').value = form.npsComentario; $('npsNo').checked = !!form.npsNo;
   renderEquipos(); renderFotos(); renderNPS();
@@ -220,6 +247,8 @@ function armarFormulario() {
   .forEach(([id, k]) => $(id).addEventListener('input', e => { form[k] = e.target.value; guardarBorrador(); }));
 $('colacion').addEventListener('input', e => { form.colacion = Number(e.target.value) || 0; guardarBorrador(); });
 $('transporte').addEventListener('input', e => { form.transporte = Number(e.target.value) || 0; guardarBorrador(); });
+$('idioma').addEventListener('change', e => { form.idioma = e.target.value; aplicarIdioma(); guardarBorrador(); });
+function quitarVinculo() { form.actaAnterior = ''; $('avisoDia').innerHTML = ''; guardarBorrador(); }
 $('npsNo').addEventListener('change', e => { form.npsNo = e.target.checked; if (form.npsNo) form.nps = null; renderNPS(); guardarBorrador(); });
 
 function renderEquipos() {
@@ -331,7 +360,7 @@ function goTo(n) {
   if (n === 3) renderTrabajo();
   if (n === 4) renderResumen();
   $('hdrSub').textContent = (form.modo === 'editar' ? 'Corrección ' + form.acta + ' · ' : '') + TIT[n];
-  $('tabNueva').classList.add('on'); $('tabActas').classList.remove('on');
+  marcarTab('tabNueva');
   guardarBorrador();
 }
 function irNueva() { goTo(cur || 1); }
@@ -362,16 +391,21 @@ function horasTotales() {
 }
 const fechaLarga = iso => { const p = String(iso).split('-'); if (p.length !== 3) return iso; const M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return (+p[2]) + ' de ' + M[+p[1] - 1] + ' de ' + p[0]; };
 const coma = n => String(n).replace('.', ',');
+const fechaLargaEn = iso => { const p = String(iso).split('-'); if (p.length !== 3) return iso; const M = ['January','February','March','April','May','June','July','August','September','October','November','December']; return M[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
+const fechaTxt = (iso, idioma) => idioma === 'en' ? fechaLargaEn(iso) : fechaLarga(iso);
+const numTxt = (n, idioma) => idioma === 'en' ? String(n) : coma(n);
 
 function renderResumen() {
   const fila = (k, v) => v ? '<tr><td>' + k + '</td><td>' + esc(v) + '</td></tr>' : '';
+  const T = TXde(form);
   let h = '<table class="resumen" style="width:100%;border-collapse:collapse">' +
-    fila('Empresa', form.cliente + (form.planta ? ' – ' + form.planta : '')) + fila('Solicitado por', form.contacto) + fila('Referencia', form.referencia) +
-    fila('Fecha', fechaLarga(form.fecha)) + fila('Técnico(s)', [form.tecnico].concat(form.acompanante).join(', ')) +
-    fila('Horas', coma(horasTotales()) + ' h' + (form.colacion ? ' (−' + form.colacion + ' min colación)' : '')) + '</table>';
-  form.equipos.forEach((e, i) => { h += '<div style="margin-top:10px"><b>' + esc(e.nombre || 'Equipo ' + (i + 1)) + '</b> <span style="color:#888;font-size:13px">' + esc(e.serie || '') + ' ' + esc(e.ini) + '–' + esc(e.fin) + '</span><div class="pre">' + esc(e.detalle) + '</div></div>'; });
+    fila(T.cliente, form.cliente + (form.planta ? ' – ' + form.planta : '')) + fila(T.solic, form.contacto) + fila(T.ref, form.referencia) +
+    fila(T.fecha, fechaTxt(form.fecha, form.idioma)) + fila(T.tecs, [form.tecnico].concat(form.acompanante).join(', ')) +
+    fila(T.horas, numTxt(horasTotales(), form.idioma) + ' h' + (form.colacion ? T.colac(form.colacion) : '')) +
+    fila(T.cont, form.actaAnterior ? T.nActa + ' ' + form.actaAnterior : '') + '</table>';
+  form.equipos.forEach((e, i) => { h += '<div style="margin-top:10px"><b>' + esc(e.nombre || T.equipo + ' ' + (i + 1)) + '</b> <span style="color:#888;font-size:13px">' + esc(e.serie || '') + ' ' + esc(e.ini) + '–' + esc(e.fin) + '</span><div class="pre">' + esc(e.detalle) + '</div></div>'; });
   if (form.recomendaciones) h += '<div style="margin-top:10px"><b>Recomendaciones</b><div class="pre">' + esc(form.recomendaciones) + '</div></div>';
-  h += '<div style="margin-top:10px;color:#888;font-size:13px">' + form.fotos.length + ' foto(s)</div>';
+  h += '<div style="margin-top:10px;color:#888;font-size:13px">' + form.fotos.length + (form.idioma === 'en' ? ' photo(s)' : ' foto(s)') + '</div>';
   $('resumen').innerHTML = h;
 }
 
@@ -394,7 +428,9 @@ $('btnFinal').addEventListener('click', async () => {
     const datos = {numero, tecnico: form.tecnico, acompanante: form.acompanante.join(', '), fecha: form.fecha, tipo: form.tipo,
       cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
       equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante,
-      sigTec, sigCli, firmadoEn, pdf: pdf.dataUrl, nps: form.npsNo ? '' : form.nps, npsComentario: form.npsComentario};
+      sigTec, sigCli, firmadoEn, pdf: pdf.dataUrl, nps: form.npsNo ? '' : form.nps, npsComentario: form.npsComentario,
+      idioma: form.idioma || 'es', actaAnterior: form.actaAnterior || ''};
+    await recordarServicio(datos);
     await S.guardar('cola', {appId: form.appId, tipo: 'nueva', datos: limpiarObj(datos), creado: Date.now(), intentos: 0});
     const nombre = 'Acta ' + (numero || 'pendiente') + ' Rev 01.pdf';
     const blob = pdf.blob;
@@ -410,7 +446,8 @@ $('btnFinal').addEventListener('click', async () => {
 async function guardarCorreccion() {
   const datos = {acta: form.acta, tecnico: form.tecnico, acompanante: form.acompanante.join(', '), fecha: form.fecha, tipo: form.tipo,
     cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
-    equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante};
+    equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante,
+    idioma: form.idioma || 'es', actaAnterior: form.actaAnterior || ''};
   await S.guardar('cola', {appId: uid(), tipo: 'actualizar', datos: limpiarObj(datos), creado: Date.now(), intentos: 0});
   const acta = form.acta;
   form = formVacio(); await S.meta.set('borrador', form); armarFormulario(); cur = 1;
@@ -462,17 +499,18 @@ function horaCorta(d) { return String(d.getHours()).padStart(2, '0') + ':' + Str
 
 async function generarPDF(a) {
   a = limpiarObj(a);
+  const T = TXde(a), en = a.idioma === 'en';
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF({unit: 'mm', format: 'a4'});
   const W = 210, H = 297, M = 14, CW = W - 2 * M;
   const DK = [51, 63, 72], OR = [222, 124, 0], GR = [110, 120, 128];
-  const numero = a.numero || 'pendiente';
+  const numero = a.numero || T.pendiente;
   let y = M;
   const logo = await cargarLogo();
   const enc = () => {
     doc.addImage(logo, 'JPEG', M, y, 46, 11);
-    doc.setTextColor(...DK); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Acta de servicio técnico', W - M, y + 4, {align: 'right'});
-    doc.setTextColor(...OR); doc.setFontSize(15); doc.text('N° ' + numero, W - M, y + 10, {align: 'right'});
+    doc.setTextColor(...DK); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(T.acta, W - M, y + 4, {align: 'right'});
+    doc.setTextColor(...OR); doc.setFontSize(15); doc.text(T.no + ' ' + numero, W - M, y + 10, {align: 'right'});
     doc.setTextColor(...GR); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text('Rev 01 · ' + a.tipo, W - M, y + 14, {align: 'right'});
     y += 17; doc.setDrawColor(...OR); doc.setLineWidth(0.8); doc.line(M, y, W - M, y); y += 5;
   };
@@ -483,10 +521,11 @@ async function generarPDF(a) {
     doc.splitTextToSize(String(t || ''), w).forEach(l => { salto(5); doc.text(l, x, y + 3.5); y += 4.6; });
   };
   enc();
-  seccion('Datos generales');
-  const filas = [['Cliente', a.cliente + (a.planta ? ' – ' + a.planta : '')], ['Solicitado por', a.contacto || '—'], ['Referencia', a.referencia],
-    ['Fecha', fechaLarga(a.fecha)], ['Técnico(s)', [a.tecnico].concat(a.acompanante || []).join(', ')],
-    ['Horas trabajadas', coma(horasTotales()) + ' h' + (a.colacion ? ' (descontados ' + a.colacion + ' min de colación)' : '')]];
+  seccion(T.datos);
+  const filas = [[T.cliente, a.cliente + (a.planta ? ' – ' + a.planta : '')], [T.solic, a.contacto || '—'], [T.ref, a.referencia],
+    [T.fecha, fechaTxt(a.fecha, a.idioma)], [T.tecs, [a.tecnico].concat(a.acompanante || []).join(', ')],
+    [T.horas, numTxt(horasTotales(), a.idioma) + ' h' + (a.colacion ? T.colac(a.colacion) : '')]];
+  if (a.actaAnterior) filas.push([T.cont, T.nActa + ' ' + a.actaAnterior]);
   filas.forEach(([k, v]) => {
     const ls = doc.splitTextToSize(String(v), CW - 48); const h = Math.max(6, ls.length * 4.6 + 1.6);
     salto(h); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...GR); doc.text(k, M + 1.5, y + 4);
@@ -494,16 +533,16 @@ async function generarPDF(a) {
     y += h; doc.setDrawColor(227, 227, 227); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
   });
   y += 3;
-  seccion('Trabajo realizado');
+  seccion(T.trabajo);
   a.equipos.forEach((e, i) => {
     salto(16); doc.setFillColor(242, 243, 244); doc.rect(M, y, CW, 6.5, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...DK); const t = e.nombre || 'Equipo ' + (i + 1); doc.text(t, M + 2, y + 4.5);
-    doc.setFont('helvetica', 'normal'); doc.setTextColor(...GR); doc.text((e.serie ? 'ID/serie ' + e.serie + ' · ' : '') + e.ini + ' a ' + e.fin, W - M - 2, y + 4.5, {align: 'right'});
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...DK); const t = e.nombre || T.equipo + ' ' + (i + 1); doc.text(t, M + 2, y + 4.5);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...GR); doc.text((e.serie ? T.serie + e.serie + ' · ' : '') + e.ini + T.a + e.fin, W - M - 2, y + 4.5, {align: 'right'});
     y += 8.5; parrafo(e.detalle, M + 2, CW - 4); y += 3;
   });
-  if (a.recomendaciones) { seccion('Recomendaciones'); parrafo(a.recomendaciones, M + 2, CW - 4); y += 3; }
+  if (a.recomendaciones) { seccion(T.recom); parrafo(a.recomendaciones, M + 2, CW - 4); y += 3; }
   if (a.fotos.length) {
-    seccion('Registro fotográfico');
+    seccion(T.fotos);
     const BW = (CW - 6) / 2, BH = 62;
     for (let i = 0; i < a.fotos.length; i += 2) {
       salto(BH + 10);
@@ -516,16 +555,16 @@ async function generarPDF(a) {
           doc.addImage(f.src, 'JPEG', x0 + (BW - iw) / 2, y + (BH - ih) / 2, iw, ih);
         }
         doc.setFontSize(8.5); doc.setTextColor(...DK);
-        const cap = doc.splitTextToSize('Foto ' + (i + j + 1) + '. ' + (f.caption || ''), BW);
+        const cap = doc.splitTextToSize(T.foto + ' ' + (i + j + 1) + '. ' + (f.caption || ''), BW);
         cap.slice(0, 2).forEach((l, n) => doc.text(l, x0 + BW / 2, y + BH + 4 + n * 3.8, {align: 'center'}));
       }
       y += BH + 12;
     }
   }
-  seccion('Conformidad');
+  seccion(T.conf);
   salto(48);
   const FW = (CW - 16) / 2;
-  [[a.sigTec, 'Técnico Proapsis', a.tecnico], [a.sigCli, 'Recibido por (cliente)', a.firmante]].forEach(([img, rol, nom], j) => {
+  [[a.sigTec, T.tec, a.tecnico], [a.sigCli, T.cli, a.firmante]].forEach(([img, rol, nom], j) => {
     const x0 = M + j * (FW + 16);
     doc.addImage(img, 'JPEG', x0 + (FW - 60) / 2, y, 60, 28.5);
     doc.setDrawColor(...DK); doc.setLineWidth(0.3); doc.line(x0, y + 30, x0 + FW, y + 30);
@@ -535,12 +574,12 @@ async function generarPDF(a) {
   y += 43;
   const fd = new Date(a.firmadoEn);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GR);
-  doc.text('Firmado en terreno el ' + fd.toLocaleDateString('es-CL') + ' a las ' + horaCorta(fd) + ' h.', M, y);
+  doc.text(T.firmado(en ? fd.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : fd.toLocaleDateString('es-CL'), horaCorta(fd)), M, y);
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p); doc.setDrawColor(221, 221, 221); doc.setLineWidth(0.2); doc.line(M, H - 11, W - M, H - 11);
     doc.setFontSize(7.5); doc.setTextColor(140, 140, 140);
-    doc.text('Proapsis SpA · Carretera General San Martín 6000, of. 202, Colina · Acta ' + numero + ' Rev 01 · Página ' + p + ' de ' + n, W / 2, H - 7, {align: 'center'});
+    doc.text('Proapsis SpA · Carretera General San Martín 6000, of. 202, Colina · ' + T.nActa + ' ' + numero + ' Rev 01 · ' + T.pag(p, n), W / 2, H - 7, {align: 'center'});
   }
   const blob = doc.output('blob');
   const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
@@ -565,8 +604,8 @@ async function pintarPendientes() {
 
 // ══════════════ MIS ACTAS ══════════════
 async function irActas() {
-  mostrar('sActas'); $('hdrSub').textContent = 'Mis actas';
-  $('tabActas').classList.add('on'); $('tabNueva').classList.remove('on');
+  mostrar('sActas'); $('hdrSub').textContent = 'Actas';
+  marcarTab('tabActas'); pintarBtnPlanilla();
   await pintarCola(); cargarActas();
 }
 async function pintarCola() {
@@ -598,10 +637,22 @@ async function cargarActas() {
   catch (e) { l.innerHTML = '<div class="vacio">No se pudo cargar: ' + esc(e.message) + '</div>'; }
 }
 function claseEstado(e) { e = e || ''; if (e === 'Borrador') return 'b-pend'; if (e.startsWith('Pendiente')) return 'b-rev'; if (e.startsWith('Por')) return 'b-err'; if (e.startsWith('Revisada') || e === 'Enviado') return 'b-ok'; return 'b-gris'; }
+let filtroActas = 'todas', limiteActas = 50;
+function filtrarActas(f) { filtroActas = f; limiteActas = 50; $('fTodas').classList.toggle('on', f === 'todas'); $('fMias').classList.toggle('on', f === 'mias'); pintarActas(); }
+async function pintarBtnPlanilla() {
+  const base = await S.meta.get('base'), b = $('btnPlanilla');
+  b.style.display = base ? '' : 'none';
+  b.onclick = () => window.open('https://docs.google.com/spreadsheets/d/' + base + '/edit', '_blank');
+}
 function pintarActas() {
-  const q = $('buscar').value.trim().toLowerCase(), l = $('listaActas'); l.innerHTML = '';
-  const f = reportes.filter(r => !q || [r.acta, r.cliente, r.planta, r.tecnico, r.referencia].join(' ').toLowerCase().includes(q)).slice(0, 60);
+  const q = $('buscar').value.trim().toLowerCase(), l = $('listaActas'); l.innerHTML = ''; $('masActas').innerHTML = '';
+  const todas = reportes.filter(r => (filtroActas !== 'mias' || r.mia) && (!q || [r.acta, r.cliente, r.planta, r.tecnico, r.referencia].join(' ').toLowerCase().includes(q)));
+  const f = todas.slice(0, limiteActas);
   if (!f.length) { l.innerHTML = '<div class="vacio">Sin resultados.</div>'; return; }
+  if (todas.length > f.length) {
+    const b = document.createElement('button'); b.className = 'btn btn-out'; b.textContent = 'Ver más (' + (todas.length - f.length) + ' restantes)';
+    b.onclick = () => { limiteActas += 50; pintarActas(); }; $('masActas').appendChild(b);
+  }
   f.forEach(r => {
     const d = document.createElement('div'); d.className = 'item';
     d.innerHTML = '<div style="flex:1"><div class="t">Acta ' + esc(r.acta) + (r.rev ? ' <span style="font-size:11px;color:#999">Rev ' + esc(r.rev) + '</span>' : '') + '</div><div class="s">' + esc(r.cliente) + (r.planta ? ' — ' + esc(r.planta) : '') + ' · ' + esc(r.fecha) + '</div><div class="s">' + esc(r.referencia) + ' · ' + esc(r.tecnico) + '</div></div><span class="badge ' + claseEstado(r.estado) + '">' + esc(r.estado) + '</span>';
@@ -609,7 +660,7 @@ function pintarActas() {
     l.appendChild(d);
   });
 }
-$('buscar').addEventListener('input', pintarActas);
+$('buscar').addEventListener('input', () => { limiteActas = 50; pintarActas(); });
 
 let actaVista = null;
 async function abrirActa(acta) {
@@ -624,7 +675,9 @@ async function abrirActa(acta) {
     const pdfId = (a.pdf.match(/[-\w]{25,}/) || [])[0];
     if (pdfId) mk('btn-dk', '📄 Ver PDF (Rev ' + a.rev + ')', () => abrirPDF(pdfId, 'Acta ' + a.acta + ' Rev ' + a.rev + '.pdf'));
     if (a.editable) mk('btn-or', '✏️ Corregir acta', () => corregir(a));
-    if (/^SERTEC/.test(a.origen) && ['', 'Borrador', 'Por corregir'].includes(a.estado)) mk('btn-gn', '📨 Enviar a revisión', () => enviarRevision(a.acta));
+    if (/^SERTEC/.test(a.origen) && a.mia !== false && ['', 'Borrador', 'Por corregir'].includes(a.estado)) mk('btn-gn', '📨 Enviar a revisión', () => enviarRevision(a.acta));
+    mk('btn-out', '📅 Agregar día a este servicio', () => nuevaDesde(a, a.acta));
+    if (a.mia === false) acc.insertAdjacentHTML('beforeend', '<div class="aviso">Acta de ' + esc(a.tecnico) + ': solo de consulta.</div>');
     if (!a.editable && a.origen && /^SERTEC/.test(a.origen)) acc.insertAdjacentHTML('beforeend', '<div class="aviso">🔒 En estado "' + esc(a.estado) + '" el acta ya no se puede modificar.</div>');
     const fila = (k, v) => v ? '<tr><td>' + k + '</td><td>' + esc(v) + '</td></tr>' : '';
     let h = '<div class="card"><table class="resumen" style="width:100%;border-collapse:collapse">' + fila('Referencia', a.referencia) + fila('Solicitado por', a.contacto) +
@@ -654,7 +707,8 @@ async function corregir(a) {
   form = Object.assign(formVacio(), {modo: 'editar', acta: a.acta, rev: a.rev, tecnico: a.tecnico, acompanante: String(a.acompanante || '').split(',').map(s => s.trim()).filter(Boolean),
     fecha: a.fecha, tipo: a.tipo || 'SERTEC', cliente: a.cliente, planta: a.planta, contacto: a.contacto, referencia: a.referencia,
     colacion: a.colacion, transporte: a.transporte, equipos: (a.equipos || []).map(e => ({nombre: e.nombre, serie: e.serie, ini: e.ini, fin: e.fin, detalle: e.detalle})),
-    fotos: (a.fotos || []).map(f => ({id: f.id, url: f.url, caption: f.caption})), recomendaciones: a.recomendaciones, firmante: a.firmante});
+    fotos: (a.fotos || []).map(f => ({id: f.id, url: f.url, caption: f.caption})), recomendaciones: a.recomendaciones, firmante: a.firmante,
+    idioma: a.idioma || 'es', actaAnterior: a.actaAnterior || ''});
   if (!form.equipos.length) form.equipos = [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}];
   DB.clientes[a.cliente] = DB.clientes[a.cliente] || {}; DB.clientes[a.cliente][a.planta] = DB.clientes[a.cliente][a.planta] || {contactos: [], equipos: []};
   await S.meta.set('borrador', form); armarFormulario(); cur = 1; goTo(1);
@@ -665,6 +719,61 @@ async function enviarRevision(acta) {
   cargaOn('Enviando a revisión...');
   try { registrarSync(); await sincronizar(); } finally { cargaOff(); }
   irActas();
+}
+
+// ══════════════ AGREGAR DÍA A UN SERVICIO ══════════════
+function marcarTab(id) { ['tabNueva', 'tabDia', 'tabActas'].forEach(t => $(t).classList.toggle('on', t === id)); }
+// Datos que se repiten entre días; se guardan en el teléfono para poder prellenar sin señal
+async function recordarServicio(d) {
+  const r = (await S.meta.get('recientes')) || [];
+  const base = {acta: d.numero || '', fecha: d.fecha, tecnico: d.tecnico, acompanante: d.acompanante, tipo: d.tipo, cliente: d.cliente, planta: d.planta,
+    contacto: d.contacto, referencia: d.referencia, colacion: d.colacion, transporte: d.transporte, firmante: d.firmante, idioma: d.idioma,
+    equipos: (d.equipos || []).map(e => ({nombre: e.nombre, serie: e.serie})), guardado: Date.now()};
+  await S.meta.set('recientes', [base].concat(r).slice(0, 15));
+}
+async function irDia() {
+  mostrar('sDia'); $('hdrSub').textContent = 'Agregar día'; marcarTab('tabDia');
+  $('buscarDia').value = '';
+  await pintarDia();
+  if (enLinea() && !reportes.length) {
+    $('listaDia').insertAdjacentHTML('beforeend', cargandoHTML('Cargando actas...'));
+    try { const r = await S.llamar('misActas'); reportes = r.reportes || []; } catch (e) {}
+    pintarDia();
+  }
+}
+async function pintarDia() {
+  const q = $('buscarDia').value.trim().toLowerCase(), l = $('listaDia'); l.innerHTML = '';
+  const loc = (await S.meta.get('recientes')) || [];
+  const vistos = new Set(loc.map(x => x.acta).filter(Boolean));
+  const items = loc.map(x => ({local: x, acta: x.acta, cliente: x.cliente, planta: x.planta, referencia: x.referencia, fecha: x.fecha, tecnico: x.tecnico}))
+    .concat(reportes.filter(r => r.mia && !vistos.has(r.acta)).slice(0, 80))
+    .filter(r => !q || [r.acta, r.cliente, r.planta, r.referencia, r.tecnico].join(' ').toLowerCase().includes(q));
+  if (!items.length) { l.innerHTML = '<div class="vacio">' + (enLinea() ? 'No hay actas tuyas para continuar.' : 'Sin señal: solo aparecen las actas hechas en este teléfono.') + '</div>'; return; }
+  items.slice(0, 40).forEach(r => {
+    const d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<div style="flex:1"><div class="t">' + (r.acta ? 'Acta ' + esc(r.acta) : 'Acta sin número aún') + '</div><div class="s">' + esc(r.cliente) + (r.planta ? ' — ' + esc(r.planta) : '') + ' · ' + esc(r.fecha) + '</div><div class="s">' + esc(r.referencia) + '</div></div>' +
+      (r.local ? '<span class="badge b-gris">En este teléfono</span>' : '');
+    d.addEventListener('click', () => elegirDia(r));
+    l.appendChild(d);
+  });
+}
+$('buscarDia').addEventListener('input', pintarDia);
+async function elegirDia(r) {
+  if (r.local) return nuevaDesde(r.local, r.acta);
+  cargaOn('Cargando acta...');
+  try { const x = await S.llamar('getActa', {acta: r.acta}); cargaOff(); nuevaDesde(x.data, r.acta); }
+  catch (e) { cargaOff(); alert('No se pudo cargar el acta: ' + e.message); }
+}
+async function nuevaDesde(a, acta) {
+  if (form && (form.referencia || form.cliente) && !confirm(form.modo === 'editar' ? 'Tienes una corrección abierta y se va a descartar. ¿Continuar?' : 'Tienes un acta a medio llenar y se va a reemplazar por la del nuevo día. ¿Continuar?')) return;
+  const acomp = Array.isArray(a.acompanante) ? a.acompanante : String(a.acompanante || '').split(',').map(x => x.trim()).filter(Boolean);
+  form = Object.assign(formVacio(), {tecnico: a.tecnico || DB.yo || '', acompanante: acomp, tipo: a.tipo || 'SERTEC', cliente: a.cliente || '', planta: a.planta || '',
+    contacto: a.contacto || '', referencia: a.referencia || '', colacion: Number(a.colacion) || 0, transporte: a.transporte === undefined ? 1 : Number(a.transporte) || 0,
+    firmante: a.firmante || '', idioma: a.idioma === 'en' ? 'en' : 'es', actaAnterior: acta || '',
+    equipos: (a.equipos || []).map(e => ({nombre: e.nombre || '', serie: e.serie || '', ini: '', fin: '', detalle: ''}))});
+  if (!form.equipos.length) form.equipos = [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}];
+  if (form.cliente) { DB.clientes[form.cliente] = DB.clientes[form.cliente] || {}; if (form.planta) DB.clientes[form.cliente][form.planta] = DB.clientes[form.cliente][form.planta] || {contactos: [], equipos: []}; }
+  await S.meta.set('borrador', form); armarFormulario(); cur = 1; goTo(1);
 }
 
 // ══════════════ MODAL ══════════════
