@@ -437,7 +437,7 @@ $('btnFinal').addEventListener('click', async () => {
     form = formVacio(); await S.meta.set('borrador', form); armarFormulario(); cur = 1;
     registrarSync(); sincronizar();
     modal('✅', 'Acta firmada', numero ? 'N° ' + numero : 'N° pendiente',
-      'Quedó guardada en el teléfono y se enviará sola cuando haya señal.' + (numero ? '' : '<br>El número se asignará al enviarla.'),
+      'Quedó guardada en el teléfono y se enviará sola a revisión cuando haya señal.' + (numero ? '' : '<br>El número se asignará al enviarla.'),
       [['btn-or', '📤 Compartir PDF con el cliente', () => compartir(blob, nombre)], ['btn-out', '📄 Ver PDF', () => verBlob(blob)], ['btn-out', 'Nueva acta', () => { cerrarModal(); goTo(1); }]]);
   } catch (e) { alert('No se pudo generar el acta: ' + e.message); }
   finally { btn.disabled = false; btn.textContent = txtBtn; }
@@ -452,7 +452,7 @@ async function guardarCorreccion() {
   const acta = form.acta;
   form = formVacio(); await S.meta.set('borrador', form); armarFormulario(); cur = 1;
   registrarSync(); sincronizar();
-  modal('💾', 'Corrección guardada', 'Acta ' + acta, 'Se enviará cuando haya señal. Ahí se crea la nueva revisión con el detalle de los cambios.', [['btn-or', 'Ver mis actas', () => { cerrarModal(); irActas(); }]]);
+  modal('💾', 'Corrección guardada', 'Acta ' + acta, 'Se enviará cuando haya señal. Ahí se crea la nueva revisión con el detalle de los cambios y el acta vuelve a revisión.', [['btn-or', 'Ver mis actas', () => { cerrarModal(); irActas(); }]]);
 }
 function descartarEdicion() { if (!confirm('¿Descartar la corrección?')) return; form = formVacio(); S.meta.set('borrador', form); armarFormulario(); goTo(1); }
 
@@ -675,10 +675,9 @@ async function abrirActa(acta) {
     const pdfId = (a.pdf.match(/[-\w]{25,}/) || [])[0];
     if (pdfId) mk('btn-dk', '📄 Ver PDF (Rev ' + a.rev + ')', () => abrirPDF(pdfId, 'Acta ' + a.acta + ' Rev ' + a.rev + '.pdf'));
     if (a.editable) mk('btn-or', '✏️ Corregir acta', () => corregir(a));
-    if (/^SERTEC/.test(a.origen) && a.mia !== false && ['', 'Borrador', 'Por corregir'].includes(a.estado)) mk('btn-gn', '📨 Enviar a revisión', () => enviarRevision(a.acta));
     mk('btn-out', '📅 Agregar día a este servicio', () => nuevaDesde(a, a.acta));
     if (a.mia === false) acc.insertAdjacentHTML('beforeend', '<div class="aviso">Acta de ' + esc(a.tecnico) + ': solo de consulta.</div>');
-    if (!a.editable && a.origen && /^SERTEC/.test(a.origen)) acc.insertAdjacentHTML('beforeend', '<div class="aviso">🔒 En estado "' + esc(a.estado) + '" el acta ya no se puede modificar.</div>');
+    if (a.editable) acc.insertAdjacentHTML('beforeend', '<div class="aviso">Puedes corregirla cuando quieras: cada corrección crea una nueva revisión y queda registrado qué cambió.</div>');
     const fila = (k, v) => v ? '<tr><td>' + k + '</td><td>' + esc(v) + '</td></tr>' : '';
     let h = '<div class="card"><table class="resumen" style="width:100%;border-collapse:collapse">' + fila('Referencia', a.referencia) + fila('Solicitado por', a.contacto) +
       fila('Técnico(s)', [a.tecnico, a.acompanante].filter(Boolean).join(', ')) + fila('Horas', a.horas ? a.horas + ' h' : '') + fila('Recibido por', a.firmante) + '</table></div>';
