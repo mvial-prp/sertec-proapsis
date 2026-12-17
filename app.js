@@ -636,7 +636,7 @@ async function cargarActas() {
   try { const r = await S.llamar('misActas'); reportes = r.reportes || []; pintarActas(); }
   catch (e) { l.innerHTML = '<div class="vacio">No se pudo cargar: ' + esc(e.message) + '</div>'; }
 }
-function claseEstado(e) { e = e || ''; if (e === 'Borrador') return 'b-pend'; if (e.startsWith('Pendiente')) return 'b-rev'; if (e.startsWith('Por')) return 'b-err'; if (e.startsWith('Revisada') || e === 'Enviado') return 'b-ok'; return 'b-gris'; }
+function claseEstado(e) { e = e || ''; if (e === 'Borrador') return 'b-pend'; if (e.startsWith('Pendiente')) return 'b-rev'; if (e.startsWith('Por')) return 'b-err'; if (e.startsWith('Enviada (')) return 'b-pend'; if (e.startsWith('Revisada') || e === 'Enviado') return 'b-ok'; return 'b-gris'; }
 let filtroActas = 'todas', limiteActas = 50;
 function filtrarActas(f) { filtroActas = f; limiteActas = 50; $('fTodas').classList.toggle('on', f === 'todas'); $('fMias').classList.toggle('on', f === 'mias'); pintarActas(); }
 async function pintarBtnPlanilla() {
