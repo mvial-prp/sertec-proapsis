@@ -16,7 +16,7 @@ let reportes = [];
 function formVacio() {
   return {appId: uid(), modo: 'nueva', acta: '', rev: '', tecnico: DB.yo || '', acompanante: [], fecha: hoyISO(), tipo: 'SERTEC',
     cliente: '', planta: '', contacto: '', referencia: '', colacion: 0, transporte: 1,
-    equipos: [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}], fotos: [], recomendaciones: '',
+    equipos: [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}], fotos: [], recomendaciones: '', materiales: '',
     firmante: '', nps: null, npsComentario: '', npsNo: false, idioma: 'es', actaAnterior: ''};
 }
 
@@ -24,14 +24,14 @@ function formVacio() {
 const TX = {
   es: {acta: 'Acta de servicio técnico', no: 'N°', datos: 'Datos generales', cliente: 'Cliente', solic: 'Solicitado por', ref: 'Referencia', fecha: 'Fecha',
     tecs: 'Técnico(s)', horas: 'Horas trabajadas', colac: m => ' (descontados ' + m + ' min de colación)', cont: 'Continuación de', trabajo: 'Trabajo realizado',
-    equipo: 'Equipo', serie: 'ID/serie ', a: ' a ', recom: 'Recomendaciones', fotos: 'Registro fotográfico', foto: 'Foto', conf: 'Conformidad',
+    equipo: 'Equipo', serie: 'ID/serie ', a: ' a ', recom: 'Recomendaciones', mat: 'Materiales utilizados', fotos: 'Registro fotográfico', foto: 'Foto', conf: 'Conformidad',
     tec: 'Técnico Proapsis', cli: 'Recibido por (cliente)', firmado: (f, h) => 'Firmado en terreno el ' + f + ' a las ' + h + ' h.', nActa: 'Acta',
     pag: (p, n) => 'Página ' + p + ' de ' + n, pendiente: 'pendiente', resumen: '📄 Resumen', recibe: '✍️ Recibido por (cliente)', recibeNom: 'Nombre de quien recibe',
     recibePh: 'Nombre completo', npsTit: '⭐ Pregunta al cliente', npsQ: '¿Qué tan probable es que recomiende Proapsis a un colega o conocido?',
     npsLo: '0 · Nada probable', npsHi: '10 · Muy probable', npsCom: 'Comentario (opcional)', npsComPh: '¿Algo que destacar o mejorar?', npsNo: 'El cliente prefirió no responder'},
   en: {acta: 'Technical Service Report', no: 'No.', datos: 'General information', cliente: 'Customer', solic: 'Requested by', ref: 'Reference', fecha: 'Date',
     tecs: 'Technician(s)', horas: 'Hours worked', colac: m => ' (' + m + ' min lunch break deducted)', cont: 'Continuation of', trabajo: 'Work performed',
-    equipo: 'Equipment', serie: 'ID/serial ', a: ' to ', recom: 'Recommendations', fotos: 'Photos', foto: 'Photo', conf: 'Acceptance',
+    equipo: 'Equipment', serie: 'ID/serial ', a: ' to ', recom: 'Recommendations', mat: 'Materials used', fotos: 'Photos', foto: 'Photo', conf: 'Acceptance',
     tec: 'Proapsis technician', cli: 'Received by (customer)', firmado: (f, h) => 'Signed on site on ' + f + ' at ' + h + '.', nActa: 'Report',
     pag: (p, n) => 'Page ' + p + ' of ' + n, pendiente: 'pending', resumen: '📄 Summary', recibe: '✍️ Received by (customer)', recibeNom: 'Name of person receiving',
     recibePh: 'Full name', npsTit: '⭐ Customer question', npsQ: 'How likely are you to recommend Proapsis to a friend or colleague?',
@@ -73,6 +73,7 @@ async function iniciar() {
   await cargarDatosLocales();
   await refrescarDatos();
   form = (await S.meta.get('borrador')) || formVacio();
+  fechaDeHoySiVacio();
   $('tabs').style.display = 'flex';
   armarFormulario();
   goTo(form._paso || 1);
@@ -231,10 +232,10 @@ function armarFormulario() {
     onSelect: v => { if (v !== form.planta) { form.contacto = ''; sel.contacto.pintar(''); } form.planta = v; guardarBorrador(); renderEquipos(); }});
   sel.contacto = selector('m-contacto', {placeholder: 'Seleccionar contacto...', label: 'contacto', items: () => plantaData().contactos, valor: form.contacto,
     onSelect: v => { form.contacto = v; guardarBorrador(); }});
-  $('fecha').value = form.fecha; $('tipo').value = form.tipo; $('ref').value = form.referencia; $('idioma').value = form.idioma || 'es';
+  $('fecha').value = form.fecha; $('fecha').max = hoyISO(); $('tipo').value = form.tipo; $('ref').value = form.referencia; $('idioma').value = form.idioma || 'es';
   aplicarIdioma();
   $('avisoDia').innerHTML = form.actaAnterior && form.modo !== 'editar' ? '<div class="aviso">📅 Continuación del <b>Acta ' + esc(form.actaAnterior) + '</b>. Revisa los datos copiados y completa lo de hoy. <a href="#" onclick="quitarVinculo();return false">Quitar vínculo</a></div>' : '';
-  $('colacion').value = form.colacion; $('transporte').value = form.transporte; $('recom').value = form.recomendaciones;
+  $('colacion').value = form.colacion; $('transporte').value = form.transporte; $('recom').value = form.recomendaciones; $('mat').value = form.materiales || '';
   $('firmante').value = form.firmante; $('firmanteEd').value = form.firmante; $('npsCom').value = form.npsComentario; $('npsNo').checked = !!form.npsNo;
   renderEquipos(); renderFotos(); renderNPS();
   $('avisoEdicion').innerHTML = form.modo === 'editar' ? '<div class="aviso">✏️ Corrigiendo <b>Acta ' + esc(form.acta) + '</b> (Rev ' + esc(form.rev) + '). Al guardar se crea una nueva revisión y queda registrado qué cambió. <a href="#" onclick="descartarEdicion();return false">Descartar</a></div>' : '';
@@ -243,7 +244,7 @@ function armarFormulario() {
   $('btnFinal').textContent = form.modo === 'editar' ? '💾 Guardar corrección' : '✓ Generar acta firmada';
   limpiarFirma('sigTec'); limpiarFirma('sigCli');
 }
-[['fecha', 'fecha'], ['tipo', 'tipo'], ['ref', 'referencia'], ['recom', 'recomendaciones'], ['firmante', 'firmante'], ['firmanteEd', 'firmante'], ['npsCom', 'npsComentario']]
+[['fecha', 'fecha'], ['tipo', 'tipo'], ['ref', 'referencia'], ['recom', 'recomendaciones'], ['mat', 'materiales'], ['firmante', 'firmante'], ['firmanteEd', 'firmante'], ['npsCom', 'npsComentario']]
   .forEach(([id, k]) => $(id).addEventListener('input', e => { form[k] = e.target.value; guardarBorrador(); }));
 $('colacion').addEventListener('input', e => { form.colacion = Number(e.target.value) || 0; guardarBorrador(); });
 $('transporte').addEventListener('input', e => { form.transporte = Number(e.target.value) || 0; guardarBorrador(); });
@@ -363,7 +364,14 @@ function goTo(n) {
   marcarTab('tabNueva');
   guardarBorrador();
 }
-function irNueva() { goTo(cur || 1); }
+function irNueva() { if (fechaDeHoySiVacio()) armarFormulario(); goTo(cur || 1); }
+// Un acta nueva sin datos ingresados siempre parte con la fecha de hoy (el borrador vacío pudo quedar de otro día)
+function fechaDeHoySiVacio() {
+  if (!form || form.modo !== 'nueva' || form.fecha === hoyISO()) return false;
+  const tocada = form.cliente || form.referencia || form.fotos.length || form.equipos.some(e => e.nombre || e.ini || e.detalle);
+  if (tocada) return false;
+  form.fecha = hoyISO(); form._fechaOk = ''; guardarBorrador(); return true;
+}
 function validar(n) {
   if (n === 1) {
     if (!form.tecnico) return alerta('Selecciona el técnico responsable');
@@ -371,6 +379,11 @@ function validar(n) {
     if (!form.planta) return alerta('Selecciona la planta');
     if (!form.referencia.trim()) return alerta('Ingresa la referencia');
     if (!form.fecha) return alerta('Ingresa la fecha');
+    if (form.fecha > hoyISO()) return alerta('La fecha no puede ser posterior a hoy');
+    if (form.modo === 'nueva' && form.fecha < hoyISO() && form._fechaOk !== form.fecha) {
+      if (!confirm('La fecha del acta es ' + fechaLarga(form.fecha) + ', anterior a hoy. ¿Es correcta?')) return false;
+      form._fechaOk = form.fecha; guardarBorrador();
+    }
   }
   if (n === 2) for (let i = 0; i < form.equipos.length; i++) {
     const e = form.equipos[i];
@@ -404,7 +417,8 @@ function renderResumen() {
     fila(T.horas, numTxt(horasTotales(), form.idioma) + ' h' + (form.colacion ? T.colac(form.colacion) : '')) +
     fila(T.cont, form.actaAnterior ? T.nActa + ' ' + form.actaAnterior : '') + '</table>';
   form.equipos.forEach((e, i) => { h += '<div style="margin-top:10px"><b>' + esc(e.nombre || T.equipo + ' ' + (i + 1)) + '</b> <span style="color:#888;font-size:13px">' + esc(e.serie || '') + ' ' + esc(e.ini) + '–' + esc(e.fin) + '</span><div class="pre">' + esc(e.detalle) + '</div></div>'; });
-  if (form.recomendaciones) h += '<div style="margin-top:10px"><b>Recomendaciones</b><div class="pre">' + esc(form.recomendaciones) + '</div></div>';
+  if (form.recomendaciones) h += '<div style="margin-top:10px"><b>' + T.recom + '</b><div class="pre">' + esc(form.recomendaciones) + '</div></div>';
+  if (form.materiales) h += '<div style="margin-top:10px"><b>' + T.mat + '</b><div class="pre">' + esc(form.materiales) + '</div></div>';
   h += '<div style="margin-top:10px;color:#888;font-size:13px">' + form.fotos.length + (form.idioma === 'en' ? ' photo(s)' : ' foto(s)') + '</div>';
   $('resumen').innerHTML = h;
 }
@@ -427,7 +441,7 @@ $('btnFinal').addEventListener('click', async () => {
     const pdf = await generarPDF(Object.assign({}, form, {numero, sigTec, sigCli, firmadoEn}));
     const datos = {numero, tecnico: form.tecnico, acompanante: form.acompanante.join(', '), fecha: form.fecha, tipo: form.tipo,
       cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
-      equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante,
+      equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, materiales: form.materiales || '', firmante: form.firmante,
       sigTec, sigCli, firmadoEn, pdf: pdf.dataUrl, nps: form.npsNo ? '' : form.nps, npsComentario: form.npsComentario,
       idioma: form.idioma || 'es', actaAnterior: form.actaAnterior || ''};
     await recordarServicio(datos);
@@ -446,7 +460,7 @@ $('btnFinal').addEventListener('click', async () => {
 async function guardarCorreccion() {
   const datos = {acta: form.acta, tecnico: form.tecnico, acompanante: form.acompanante.join(', '), fecha: form.fecha, tipo: form.tipo,
     cliente: form.cliente, planta: form.planta, contacto: form.contacto, referencia: form.referencia, colacion: form.colacion, transporte: form.transporte,
-    equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, firmante: form.firmante,
+    equipos: form.equipos, fotos: form.fotos, recomendaciones: form.recomendaciones, materiales: form.materiales || '', firmante: form.firmante,
     idioma: form.idioma || 'es', actaAnterior: form.actaAnterior || ''};
   await S.guardar('cola', {appId: uid(), tipo: 'actualizar', datos: limpiarObj(datos), creado: Date.now(), intentos: 0});
   const acta = form.acta;
@@ -541,6 +555,7 @@ async function generarPDF(a) {
     y += 8.5; parrafo(e.detalle, M + 2, CW - 4); y += 3;
   });
   if (a.recomendaciones) { seccion(T.recom); parrafo(a.recomendaciones, M + 2, CW - 4); y += 3; }
+  if (a.materiales) { seccion(T.mat); parrafo(a.materiales, M + 2, CW - 4); y += 3; }
   if (a.fotos.length) {
     seccion(T.fotos);
     const BW = (CW - 6) / 2, BH = 62;
@@ -683,6 +698,7 @@ async function abrirActa(acta) {
       fila('Técnico(s)', [a.tecnico, a.acompanante].filter(Boolean).join(', ')) + fila('Horas', a.horas ? a.horas + ' h' : '') + fila('Recibido por', a.firmante) + '</table></div>';
     (a.equipos || []).forEach((e, i) => { h += '<div class="card"><div class="ctitle">🔧 ' + esc(e.nombre || 'Equipo ' + (i + 1)) + (e.serie ? ' — ' + esc(e.serie) : '') + '</div><div class="pre">' + esc(e.detalle) + '</div></div>'; });
     if (a.recomendaciones) h += '<div class="card"><div class="ctitle">⚠️ Recomendaciones</div><div class="pre">' + esc(a.recomendaciones) + '</div></div>';
+    if (a.materiales) h += '<div class="card"><div class="ctitle">🔩 Materiales utilizados</div><div class="pre">' + esc(a.materiales) + '</div></div>';
     if ((a.fotos || []).length) h += '<div class="card"><div class="ctitle">📸 Fotos</div><div class="foto-grid" id="dFotos"></div></div>';
     $('dCuerpo').innerHTML = h;
     (a.fotos || []).forEach((f, i) => {
@@ -706,7 +722,7 @@ async function corregir(a) {
   form = Object.assign(formVacio(), {modo: 'editar', acta: a.acta, rev: a.rev, tecnico: a.tecnico, acompanante: String(a.acompanante || '').split(',').map(s => s.trim()).filter(Boolean),
     fecha: a.fecha, tipo: a.tipo || 'SERTEC', cliente: a.cliente, planta: a.planta, contacto: a.contacto, referencia: a.referencia,
     colacion: a.colacion, transporte: a.transporte, equipos: (a.equipos || []).map(e => ({nombre: e.nombre, serie: e.serie, ini: e.ini, fin: e.fin, detalle: e.detalle})),
-    fotos: (a.fotos || []).map(f => ({id: f.id, url: f.url, caption: f.caption})), recomendaciones: a.recomendaciones, firmante: a.firmante,
+    fotos: (a.fotos || []).map(f => ({id: f.id, url: f.url, caption: f.caption})), recomendaciones: a.recomendaciones, materiales: a.materiales || '', firmante: a.firmante,
     idioma: a.idioma || 'es', actaAnterior: a.actaAnterior || ''});
   if (!form.equipos.length) form.equipos = [{nombre: '', serie: '', ini: '', fin: '', detalle: ''}];
   DB.clientes[a.cliente] = DB.clientes[a.cliente] || {}; DB.clientes[a.cliente][a.planta] = DB.clientes[a.cliente][a.planta] || {contactos: [], equipos: []};
